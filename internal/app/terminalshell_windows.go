@@ -121,6 +121,14 @@ func (a *App) resumeMaximized() bool {
 	return a.settings.ResumeMaximized
 }
 
+// resumeSkipPermissions 报告是否给本机 Claude 会话的恢复命令加跳过权限提示
+// 参数。配置读取失败时 settings 是 Default()，这里得到 false。
+func (a *App) resumeSkipPermissions() bool {
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
+	return a.settings.ResumeSkipPermissions
+}
+
 // resumeOpenMode 返回继续会话时终端的打开方式取值（已归一化）。
 func (a *App) resumeOpenMode() string {
 	a.settingsMu.Lock()

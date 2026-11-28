@@ -244,6 +244,8 @@ type TerminalShellView struct {
 	// TabSupported 表示当前环境能否真的开标签：需要 Windows Terminal。
 	// 为假时界面把「新标签」选项置灰并说明原因，而不是让用户选了却不生效。
 	TabSupported bool `json:"tab_supported"`
+	// ResumeSkipPermissions 是「继续会话时跳过权限提示」的当前取值，默认关闭。
+	ResumeSkipPermissions bool `json:"resume_skip_permissions"`
 }
 
 // StorageItem 是数据存储位置的一项占用。

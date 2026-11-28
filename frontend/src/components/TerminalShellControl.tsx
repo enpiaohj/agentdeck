@@ -166,6 +166,21 @@ export function ResumeOpenModeControl({ id }: { id: string }) {
   </div>
 }
 
+// ResumeSkipPermissionsControl 是「继续会话时跳过权限提示」开关。默认关闭：
+// 启用后 Claude 运行命令和修改文件前不再提示，必须由用户明确选择。
+export function ResumeSkipPermissionsControl({ id }: { id: string }) {
+  const { view, saving, error, load, save } = useTerminalSettings()
+  return <div className="ad-terminal-shell">
+    <input id={id} type="checkbox" role="switch" aria-label="继续会话时跳过权限提示"
+      aria-describedby={`${id}-description`} checked={view?.resume_skip_permissions ?? false}
+      disabled={saving || !view} onChange={event => void save(() => settingsService.SetResumeSkipPermissions(event.target.checked))} />
+    {saving ? <Text block className="ad-terminal-shell-note" role="status"><Spinner size="extra-tiny" />正在保存…</Text> : null}
+    {error ? <Text block className="ad-terminal-shell-note ad-terminal-shell-note-error" role="alert">{error}
+      {!view ? <Button size="small" onClick={() => void load()}>重试读取终端设置</Button> : null}
+    </Text> : null}
+  </div>
+}
+
 // ResumeMaximizedControl 是「继续会话时最大化打开终端」开关。默认关闭：
 // 铺满屏幕不能替用户默认做主。
 //

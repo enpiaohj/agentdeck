@@ -2353,6 +2353,11 @@ export class TerminalShellView {
      */
     "tab_supported": boolean;
 
+    /**
+     * ResumeSkipPermissions 是「继续会话时跳过权限确认」的当前取值，默认关闭。
+     */
+    "resume_skip_permissions": boolean;
+
     /** Creates a new TerminalShellView instance. */
     constructor($$source: Partial<TerminalShellView> = {}) {
         if (!("setting" in $$source)) {
@@ -2378,6 +2383,9 @@ export class TerminalShellView {
         }
         if (!("tab_supported" in $$source)) {
             this["tab_supported"] = false;
+        }
+        if (!("resume_skip_permissions" in $$source)) {
+            this["resume_skip_permissions"] = false;
         }
 
         Object.assign(this, $$source);

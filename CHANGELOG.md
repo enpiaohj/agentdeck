@@ -12,6 +12,10 @@ AgentDeck 的版本索引。
 - 发布产物（exe）不入 Git History（`.gitignore` 的 `releases/**/*.exe`），按规则
   上传 GitHub Releases；本地快照同时保留 exe 与分发归档。
 
+## 未发布
+
+- 新增：设置“继续会话时跳过权限提示”（“设置”>“终端”），默认关闭。启用后，继续本地 Claude 会话时在恢复命令中添加 `--dangerously-skip-permissions`，打开终端、复制恢复命令和重建后立即继续都一样。原因：Claude Code 继续会话时会恢复该会话结束时的权限模式（例如 `auto`），优先于 `settings.json` 的 `defaultMode`，只有启动参数能覆盖。此设置不影响新建会话、“新建会话并附带历史记录”、其他智能体和 WSL 会话。
+
 ## v0.20.5 — 2026-11-18
 
 修正指向不存在设置页面的提示路径，并继续统一其余界面文字。

@@ -8,7 +8,7 @@ import { ReadingPreview } from './MessagePane'
 import { AgentSelect } from './AgentSelect'
 import { BrowserControl } from './BrowserControl'
 import { ImportDeleteControl } from './ImportDeleteControl'
-import { ResumeMaximizedControl, ResumeOpenModeControl, TerminalShellControl } from './TerminalShellControl'
+import { ResumeMaximizedControl, ResumeOpenModeControl, ResumeSkipPermissionsControl, TerminalShellControl } from './TerminalShellControl'
 import { DesktopSettingsControl, matchesDesktopSettings } from './DesktopSettingsControl'
 import { ClaudeRetentionControl, matchesClaudeRetention } from './ClaudeRetentionControl'
 import { UpdateControl, matchesUpdateSettings } from './UpdateControl'
@@ -78,6 +78,7 @@ export function SettingsView({ revision, onBack }: { revision: number; onBack: (
       { key: 'terminalShell', title: '终端 PowerShell', description: '新建或继续会话时使用的终端。更改后对新打开的终端生效。', control: id => <TerminalShellControl id={id} /> },
       { key: 'resumeOpenMode', title: '继续会话时的打开方式', description: '“新标签”在活动的 Windows Terminal 窗口中打开，没有打开的终端窗口时新建一个。只影响继续会话。', control: id => <ResumeOpenModeControl id={id} /> },
       { key: 'resumeMaximized', title: '继续会话时最大化打开终端', description: '新建终端窗口时以最大化显示。复用已有窗口开标签时不改变该窗口尺寸。', control: id => <ResumeMaximizedControl id={id} /> },
+      { key: 'resumeSkipPermissions', title: '继续会话时跳过权限提示', description: '默认关闭。启用后，继续本地 Claude 会话时将添加 --dangerously-skip-permissions 参数，复制的恢复命令也包含此参数。Claude 在运行命令和修改文件前将不再提示你确认。此设置不影响新建会话、其他智能体和 WSL 会话。', control: id => <ResumeSkipPermissionsControl id={id} /> },
     ] },
   ]
   const shown = groups.map(group => ({ ...group, rows: group.rows.filter(row => matches(group.category, categories.find(item => item.id === group.category)?.label ?? '', group.title, row.title, row.description, settingSearchKeywords[row.key] ?? '')) })).filter(group => group.rows.length)

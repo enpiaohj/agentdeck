@@ -128,6 +128,9 @@ Windows x64 版本从 [Releases](https://github.com/enpiaohj/agentdeck/releases/
   可执行文件，并显示检测到的版本；已保存的选择保持不变
 - “继续会话时的打开方式”可选“新窗口”（默认）或“新标签”；选“新标签”时在活动的 Windows Terminal 窗口中
   新开一个标签，没有打开的终端窗口时新建一个。未检测到 Windows Terminal 时该选项不可选
+- “继续会话时跳过权限提示”默认关闭。Claude Code 继续会话时会恢复该会话结束时的权限模式（例如 `auto`），即使
+  `settings.json` 里设置了 `defaultMode`。启用后，继续本地 Claude 会话时添加 `--dangerously-skip-permissions`，
+  复制的恢复命令也包含此参数；Claude 在运行命令和修改文件前将不再提示你确认。此设置不影响新建会话、其他智能体和 WSL 会话
 - “继续会话时最大化打开终端”默认关闭；开启后新建终端窗口时以 `-M` 最大化，没有 Windows Terminal 时给新控制台
   窗口 `-WindowStyle Maximized`（由 conhost 托管时生效）。复用已有窗口开标签时不改变该窗口尺寸。
   该选项只作用于继续会话，新建会话仍按普通窗口打开

@@ -105,7 +105,7 @@ func (s *ResumeService) Prepare(key, override string) (ResumePreview, error) {
 		if out.Command == "" {
 			return out, fmt.Errorf("无法构造恢复命令，请检查会话信息")
 		}
-		out.Command += resumeName(sess, ms[s.a.markKey(key)].Title)
+		out.Command += s.resumeFlags(sess, ms[s.a.markKey(key)].Title)
 		out.NeedsLocation = true
 		out.Notice = "此会话未记录工作目录。可直接复制按会话 ID 恢复的命令；打开终端前请选择工作目录。"
 		return out, nil
@@ -142,7 +142,7 @@ func (s *ResumeService) Prepare(key, override string) (ResumePreview, error) {
 	if out.Command == "" {
 		return out, fmt.Errorf("无法构造恢复命令，请检查会话信息")
 	}
-	out.Command += resumeName(sess, ms[s.a.markKey(key)].Title)
+	out.Command += s.resumeFlags(sess, ms[s.a.markKey(key)].Title)
 	return out, nil
 }
 

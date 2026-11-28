@@ -176,6 +176,16 @@ export function SetResumeOpenMode(value: string): $CancellablePromise<$models.Te
 }
 
 /**
+ * SetResumeSkipPermissions 保存「继续会话时跳过权限确认」，立即对之后构造的
+ * 恢复命令生效。写路径与其他继续会话偏好相同。
+ */
+export function SetResumeSkipPermissions(value: boolean): $CancellablePromise<$models.TerminalShellView> {
+    return $Call.ByID(4270335663, value).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
  * SetStartAtLogin 由显式用户操作改变系统注册，然后持久化配置。
  * 保存失败时恢复操作前的实际注册状态，避免缓存与系统状态不一致。
  */

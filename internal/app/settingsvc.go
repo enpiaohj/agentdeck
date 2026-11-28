@@ -23,7 +23,7 @@ var shellValues = []string{appconfig.ShellAuto, appconfig.ShellPowerShell, appco
 // TerminalShell 返回终端 shell 设置的当前状态，并探测各选项的版本。
 func (s *SettingsService) TerminalShell() TerminalShellView {
 	setting := s.a.terminalShellSetting()
-	view := TerminalShellView{Setting: setting, ResumeMaximized: s.a.resumeMaximized(), ResumeOpenMode: appconfig.NormalizeOpenMode(s.a.resumeOpenMode()), TabSupported: tabSupported()}
+	view := TerminalShellView{Setting: setting, ResumeMaximized: s.a.resumeMaximized(), ResumeOpenMode: appconfig.NormalizeOpenMode(s.a.resumeOpenMode()), TabSupported: tabSupported(), ResumeSkipPermissions: s.a.resumeSkipPermissions()}
 	view.Exe, view.Version, view.Error = s.shellState(setting)
 	for _, value := range shellValues {
 		option := TerminalShellOption{Value: value}
@@ -190,6 +190,12 @@ func (s *SettingsService) SetResumeMaximized(value bool) (TerminalShellView, err
 	return s.saveResume(func(cfg *appconfig.Config) { cfg.ResumeMaximized = value })
 }
 
+// SetResumeSkipPermissions 保存「继续会话时跳过权限提示」，立即对之后构造的
+// 恢复命令生效。写路径与其他继续会话偏好相同。
+func (s *SettingsService) SetResumeSkipPermissions(value bool) (TerminalShellView, error) {
+	return s.saveResume(func(cfg *appconfig.Config) { cfg.ResumeSkipPermissions = value })
+}
+
 // SetResumeOpenMode 保存继续会话时终端的打开方式：window（新窗口）或 tab
 // （活动窗口的新标签）。
 //
@@ -203,7 +209,7 @@ func (s *SettingsService) SetResumeOpenMode(value string) (TerminalShellView, er
 	return s.saveResume(func(cfg *appconfig.Config) { cfg.ResumeOpenMode = mode })
 }
 
-// saveResume 是两项继续会话偏好的共同写路径：先写文件再更新内存，配置
+// saveResume 是各项继续会话偏好的共同写路径：先写文件再更新内存，配置
 // 读不出来时拒绝写入（理由同 saveTerminalShell）。
 func (s *SettingsService) saveResume(mutate func(*appconfig.Config)) (TerminalShellView, error) {
 	a := s.a

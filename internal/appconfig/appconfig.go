@@ -56,6 +56,11 @@ type Config struct {
 	// ResumeOpenMode 决定继续会话时是开新终端窗口还是在活动窗口里开新标签。
 	// 空串按 TerminalWindow 处理，与引入本设置之前的行为一致。
 	ResumeOpenMode string `json:"resume_open_mode,omitempty"`
+	// ResumeSkipPermissions 让「继续会话」给本机 Claude 会话的恢复命令加上
+	// --dangerously-skip-permissions。Claude Code 继续会话时会恢复该会话结束时的
+	// 权限模式（例如 auto），优先于 settings.json 的 defaultMode，只有启动参数能
+	// 覆盖。默认关闭：跳过权限提示必须由用户明确启用。
+	ResumeSkipPermissions bool `json:"resume_skip_permissions"`
 	// Browser 是打开网页链接所用的浏览器（internal/browsers 的浏览器 ID，如
 	// chrome、msedge）。空串表示系统默认浏览器。用户常在某个特定浏览器里登录
 	// 了 ChatGPT 等网站，而系统默认浏览器往往是别的，所以由用户指定。
@@ -168,11 +173,12 @@ func LoadFrom(path string) (Config, error) {
 		delete(fields, key)
 	}
 	for key, target := range map[string]*bool{
-		"start_at_login":      &cfg.StartAtLogin,
-		"close_to_tray":       &cfg.CloseToTray,
-		"auto_check_updates":  &cfg.AutoCheckUpdates,
-		"resume_maximized":    &cfg.ResumeMaximized,
-		"allow_import_delete": &cfg.AllowImportDelete,
+		"start_at_login":          &cfg.StartAtLogin,
+		"close_to_tray":           &cfg.CloseToTray,
+		"auto_check_updates":      &cfg.AutoCheckUpdates,
+		"resume_maximized":        &cfg.ResumeMaximized,
+		"resume_skip_permissions": &cfg.ResumeSkipPermissions,
+		"allow_import_delete":     &cfg.AllowImportDelete,
 	} {
 		if value, ok := fields[key]; ok {
 			if err = json.Unmarshal(value, target); err != nil {
@@ -233,6 +239,8 @@ func SaveTo(path string, cfg Config) error {
 	fields["auto_check_updates"] = autoCheck
 	maximized, _ := json.Marshal(cfg.ResumeMaximized)
 	fields["resume_maximized"] = maximized
+	skipPermissions, _ := json.Marshal(cfg.ResumeSkipPermissions)
+	fields["resume_skip_permissions"] = skipPermissions
 	allowImportDelete, _ := json.Marshal(cfg.AllowImportDelete)
 	fields["allow_import_delete"] = allowImportDelete
 	openMode, _ := json.Marshal(NormalizeOpenMode(cfg.ResumeOpenMode))
