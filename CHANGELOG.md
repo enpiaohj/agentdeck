@@ -12,6 +12,16 @@ AgentDeck 的版本索引。
 - 发布产物（exe）不入 Git History（`.gitignore` 的 `releases/**/*.exe`），按规则
   上传 GitHub Releases；本地快照同时保留 exe 与分发归档。
 
+## v0.22.0 — 2026-12-22
+
+新增 Antigravity CLI（`agy`）会话支持，修复过程记录被自动展开的问题，并升级前端依赖消除安全告警。
+
+- 新增：**Antigravity CLI（`agy`）** 会话发现、只读元数据解析（`conversation_summaries.db`、`annotations/*.pbtxt`、`history.jsonl` 与首条提问回退）、正文读取、全文检索、`agy --resume <id>` 继续会话及项目「新建会话」选项；在前端登记 `Antigravity CLI` 并复用已有 Gemini 图标。
+- 修复：滚动锚点（`onScroll`）跳过已折叠 `<details>` 内部及折叠的过程记录子项，避免刷新或切回会话时把过程记录误记为阅读锚点并自动展开首组与首项。
+- 维护：升级前端开发/构建依赖（`vite` 6.4.5 → 6.4.6、`semver` 6.3.1 → 6.3.2），`npm audit` 归零。
+- 快照：`releases/v0.22.0/`；产物：Windows x64 EXE、分发 ZIP、源码 ZIP 与 SHA256SUMS。
+- 完整变更、升级说明与验证结果见 [本版 CHANGELOG](releases/v0.22.0/CHANGELOG.md)。
+
 ## v0.21.0 — 2026-11-29
 
 新增“继续会话时跳过权限提示”设置。
