@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { canReusePrompt, readingRevealPart, refreshPosition } from '../src/readingPosition.ts'
+import { canReusePrompt, readingRevealPart, refreshPosition, selectVisibleAnchor } from '../src/readingPosition.ts'
 
 test('恢复时展开阅读锚点，不将搜索焦点作为恢复目标；段中部提问必须重新载入开头', () => {
  assert.equal(readingRevealPart(36, 12), 36)
@@ -29,4 +29,15 @@ test('显式搜索导航优先，初始与普通重绘不触发刷新恢复', ()
  const position = { at: 0, before: false, scroll: 123 }
  assert.equal(refreshPosition(3, 4, false, position), null)
  assert.equal(refreshPosition(3, 3, true, position), null)
+})
+test('阅读锚点跳过已折叠的过程记录，避免刷新或切回时默认展开', () => {
+ const picked = selectVisibleAnchor([
+  { partIndex: 1198, rectCount: 1, bottom: 200, folded: true },
+  { partIndex: 1233, rectCount: 1, bottom: 80, folded: false },
+  { partIndex: 1234, rectCount: 1, bottom: 300, folded: false },
+ ], 100)
+ assert.equal(picked?.partIndex, 1234)
+ assert.equal(selectVisibleAnchor([
+  { partIndex: 1198, rectCount: 1, bottom: 200, folded: true },
+ ], 100), undefined)
 })

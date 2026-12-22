@@ -50,7 +50,7 @@ import { pickOpenPath } from '../nativeDialogs'
 import { AgentMark } from '../icons/AgentMark'
 import { PromptRail } from './PromptRail'
 import { currentPrompt } from '../promptRail'
-import { canReusePrompt, readingRevealPart, refreshPosition, type ReadingPosition } from '../readingPosition'
+import { canReusePrompt, readingRevealPart, refreshPosition, selectVisibleAnchor, type ReadingPosition } from '../readingPosition'
 import { highlight } from '../highlight'
 import { clearFindHighlight, consumeFindJump, paintFindHighlight, scrollFindRange, type FindJump } from '../findHighlight'
 import { useTheme } from '../hooks/useTheme'
@@ -235,6 +235,11 @@ async function writeClipboard(text: string) {
   await navigator.clipboard.writeText(text)
 }
 
+const isPartFolded = (element: Element | null) =>
+  !!element && (!!element.closest('details:not([open])') || !!element.querySelector('details.ad-part-fold:not([open])'))
+const isAnchorHidden = (body: HTMLElement | null, anchor: number | undefined) =>
+  anchor !== undefined && isPartFolded(body?.querySelector(`[data-part-index="${anchor}"]`) ?? null)
+
 const consumedJumps = new Map<string, number>()
 const readingPositions = new Map<string, ReadingPosition>()
 
@@ -356,7 +361,8 @@ function Loaded({ session, sourceVersion, jumpPart, jumpMatch, jumpOffset, jumpT
   position.current = { ...position.current, at: destination.at, before: destination.before }
   useEffect(() => () => {
     const value = position.current
-    readingPositions.set(session.key, value.anchor === undefined ? value : { ...value, at: value.anchor, before: false })
+    const anchor = isAnchorHidden(bodyRef.current, value.anchor) ? undefined : value.anchor
+    readingPositions.set(session.key, anchor === undefined ? { ...value, anchor: undefined } : { ...value, at: anchor, before: false })
   }, [session.key])
   const openFind = useCallback(() => {
     if (!findOrigin.current) findOrigin.current = { ...position.current }
@@ -468,7 +474,8 @@ function Loaded({ session, sourceVersion, jumpPart, jumpMatch, jumpOffset, jumpT
   }
 
   const load = useCallback(() => {
-    const refresh = refreshPosition(loadedVersion.current, sourceVersion, displayedDestination.current === destination, position.current)
+    const rawRefresh = refreshPosition(loadedVersion.current, sourceVersion, displayedDestination.current === destination, position.current)
+    const refresh = rawRefresh && isAnchorHidden(bodyRef.current, rawRefresh.anchor) ? { ...rawRefresh, anchor: undefined } : rawRefresh
     if (refresh) {
       cancelFindJump()
       restoreAnchor.current = refresh
@@ -604,9 +611,16 @@ function Loaded({ session, sourceVersion, jumpPart, jumpMatch, jumpOffset, jumpT
       <div ref={bodyRef} tabIndex={-1} onScroll={event => {
         const body = event.currentTarget
         const top = body.getBoundingClientRect().top
-        const anchor = [...body.querySelectorAll<HTMLElement>('[data-part-index]')].find(element => element.getClientRects().length > 0 && element.getBoundingClientRect().bottom >= top)
-        position.current = { ...position.current, scroll: body.scrollTop, anchor: anchor ? Number(anchor.dataset.partIndex) : undefined, offset: anchor ? anchor.getBoundingClientRect().top - top : undefined, textOffset: anchor ? Number(anchor.dataset.textOffset) + 2000 : partOffset.current }
-        if (anchor) setViewPart(Number(anchor.dataset.partIndex))
+        const elements = [...body.querySelectorAll<HTMLElement>('[data-part-index]')]
+        const picked = selectVisibleAnchor(elements.map(element => ({
+          partIndex: Number(element.dataset.partIndex),
+          rectCount: element.getClientRects().length,
+          bottom: element.getBoundingClientRect().bottom,
+          folded: isPartFolded(element),
+        })), top)
+        const anchor = picked ? elements.find(element => Number(element.dataset.partIndex) === picked.partIndex) : undefined
+        position.current = { ...position.current, scroll: body.scrollTop, anchor: picked?.partIndex, offset: anchor ? anchor.getBoundingClientRect().top - top : undefined, textOffset: anchor ? Number(anchor.dataset.textOffset) + 2000 : partOffset.current }
+        if (picked) setViewPart(picked.partIndex)
       }} className={`ad-reading-body ${styles.body}`}>
         {pageContext && !loading ? <blockquote className="ad-page-context"><small>相邻窗口摘录 · 不计入当前段数</small>{pageContext}</blockquote> : null}
         {tr?.has_before && !loading ? <div className="ad-page-boundary"><Button size="small" onClick={() => navigate(tr.start, true)}>继续阅读更早内容</Button><span>当前从原始第 {tr.start + 1} 段开始；上一窗口紧接此处。</span></div> : null}
