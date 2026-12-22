@@ -37,6 +37,7 @@ export const AGENT_LIST: AgentIdentity[] = [
   { key: 'qoder', label: 'Qoder', color: '#6E56CF', icon: '/agents/qoder-color.svg', glyph: true },
   { key: 'opencode', label: 'OpenCode', color: '#363A43', icon: '/agents/opencode.svg', glyph: true, mono: true },
   { key: 'gemini', label: 'Gemini CLI', color: '#4285F4', icon: '/agents/gemini-color.svg', glyph: true },
+  { key: 'agy', label: 'Antigravity CLI', color: '#4285F4', icon: '/agents/gemini-color.svg', glyph: true },
   { key: 'grok', label: 'Grok', color: '#242B38', icon: '/agents/grok.svg', glyph: true, mono: true },
   { key: 'kimi', label: 'Kimi', color: '#2B2B45', background: '#151515', icon: '/agents/kimi-color.svg', glyph: true },
   { key: 'minimax-code', label: 'MiniMax Code', color: '#E8455F', icon: '/agents/minimax-color.svg', glyph: true },

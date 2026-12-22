@@ -403,6 +403,7 @@ type file struct {
 	hermes   *hermesDB
 	// Alma: its database, and what tells the chat's rows changed
 	alma     *almaStore
+	agy      *agyMeta // AgentDeck: Antigravity CLI title/workspace metadata
 	rev      string
 	readOnly bool
 	editor   *cursorEditorMeta
@@ -485,7 +486,7 @@ func allFiles() []file {
 	var out []file
 	for _, fs := range [][]file{callFiles(), openCodeFiles(), piFiles(),
 		wslFiles("pi", "omp", "kimi"), zcodeFiles(), dshFiles(), clineFiles(), ccFiles("qoder", QoderDir("qoder")), ccFiles("qoder-cn", QoderDir("qoder-cn")),
-		grokFiles(), workbuddyFiles(), workbuddyAIFiles(), droidFiles(), ompFiles(), cursorFiles(), hermesFiles(), almaFiles(), kimiFiles()} {
+		grokFiles(), workbuddyFiles(), workbuddyAIFiles(), droidFiles(), ompFiles(), cursorFiles(), hermesFiles(), almaFiles(), kimiFiles(), agyFiles()} {
 		out = append(out, fs...)
 	}
 	return out
@@ -514,6 +515,7 @@ func Dirs() []string {
 		{AlmaDir(), almaDB()},
 		{MiniMaxDir(), minimaxSessions()},
 		{KimiCodeDir(), kimiSessions()},
+		{AgyDir(), filepath.Join(AgyDir(), "brain")}, // AgentDeck: Antigravity CLI sessions
 	} {
 		if _, err := os.Stat(d.sessions); err == nil {
 			out = append(out, d.dir)
@@ -769,7 +771,7 @@ func refresh(want, all []file) {
 		if f.cold {
 			continue // in a stopped WSL distro: what was read of it stands
 		}
-		if s := cache[f.path]; s == nil || s.Size != f.size || s.Mod != f.mod.UnixNano() || (f.agent == "hermes" && (f.hermes == nil || f.hermes.revision == "" || s.DBRevision != f.hermes.revision)) || ((f.agent == "alma" || f.agent == "cursor") && s.DBRevision != f.rev) {
+		if s := cache[f.path]; s == nil || s.Size != f.size || s.Mod != f.mod.UnixNano() || (f.agent == "hermes" && (f.hermes == nil || f.hermes.revision == "" || s.DBRevision != f.hermes.revision)) || ((f.agent == "alma" || f.agent == "cursor" || f.agent == "agy") && s.DBRevision != f.rev) {
 			todo = append(todo, f)
 		}
 	}
@@ -1183,6 +1185,8 @@ func parserFor(agent string) sessionParser {
 		return sessionParser{whole: parseGrok}
 	case "kimi":
 		return sessionParser{whole: parseKimi}
+	case "agy": // AgentDeck: Antigravity CLI sessions
+		return sessionParser{whole: parseAgy}
 	case "droid":
 		return sessionParser{whole: parseDroid}
 	case "cursor":
@@ -1520,6 +1524,8 @@ func resumeCommand(distro, agent, id, cwd, path string) string {
 		run = "droid --resume " + id
 	case "kimi":
 		run = "kimi --session " + id
+	case "agy": // AgentDeck: Antigravity CLI resume
+		run = "agy --resume " + id
 	case "cursor":
 		// its chats are looked up by the folder it runs in
 		if cwd == "" {

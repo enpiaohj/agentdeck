@@ -301,7 +301,7 @@ func TestAvailableReportsCliCommands(t *testing.T) {
 	for _, row := range a.NewResumeService().Available() {
 		got[row.Agent] = row.Command
 	}
-	for agent, want := range map[string]string{"qoder": "qodercli", "qoder-cn": "qoderclicn", "cursor": "cursor-agent", "claude": "claude", "dsh": "dsh"} {
+	for agent, want := range map[string]string{"qoder": "qodercli", "qoder-cn": "qoderclicn", "cursor": "cursor-agent", "claude": "claude", "dsh": "dsh", "agy": "agy"} {
 		if got[agent] != want {
 			t.Errorf("%s 命令 = %q, want %q", agent, got[agent], want)
 		}

@@ -277,7 +277,7 @@ func (s *ResumeService) defaultAgent() string {
 // cliAgents 是可启动平台的有序清单（前端选择列表的同一顺序）。cursor 用
 // 规范名，cursor-agent 作为历史别名继续接受。dsh 只接「新建会话」：它的
 // 续会话命令形态没有可靠依据，恢复仍走「仅可查看历史」（见 sessions.resumeCommand）。
-var cliAgents = []string{"claude", "codex", "zcode", "opencode", "qoder", "qoder-cn", "grok", "droid", "cursor", "hermes", "dsh"}
+var cliAgents = []string{"claude", "codex", "zcode", "opencode", "qoder", "qoder-cn", "grok", "droid", "cursor", "hermes", "dsh", "agy"}
 
 // cliCommand 将会话的平台标识映射为固定命令，禁止把任意输入当命令执行。
 func cliCommand(agent string) string {
@@ -288,7 +288,7 @@ func cliCommand(agent string) string {
 		return "qoderclicn"
 	case "cursor", "cursor-agent":
 		return "cursor-agent"
-	case "claude", "codex", "zcode", "opencode", "grok", "droid", "hermes", "dsh":
+	case "claude", "codex", "zcode", "opencode", "grok", "droid", "hermes", "dsh", "agy":
 		return agent
 	}
 	return ""

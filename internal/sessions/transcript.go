@@ -34,7 +34,7 @@ func HasTranscript(agent string) bool {
 	// AgentDeck: "chatgpt" is an imported ChatGPT export stored as Claude-shaped
 	// lines (internal/chatgpthistory), read by the same default branch.
 	case "claude", "claude-desktop", "chatgpt", "qoder", "qoder-cn", "codex", "pi", "omp",
-		"cursor", "opencode", "zcode", "workbuddy", "workbuddy-ai", "hermes", "kimi", "dsh":
+		"cursor", "opencode", "zcode", "workbuddy", "workbuddy-ai", "hermes", "kimi", "dsh", "agy":
 		return true
 	}
 	return false
@@ -126,6 +126,8 @@ func readTranscriptOf(s Session, keep func([]byte) bool, add func(bool, Part) bo
 		return piTranscript(s.Path, add)
 	case "kimi":
 		return kimiTranscript(s.Path, keep, add)
+	case "agy": // AgentDeck: Antigravity CLI transcript
+		return agyTranscript(s.Path, keep, add)
 	default:
 		// Claude Code's lines: Claude's, and Desktop's own Code and Cowork
 		// sessions, which are Claude Code's files in the Desktop's home
