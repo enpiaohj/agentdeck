@@ -12,6 +12,17 @@ AgentDeck 的版本索引。
 - 发布产物（exe）不入 Git History（`.gitignore` 的 `releases/**/*.exe`），按规则
   上传 GitHub Releases；本地快照同时保留 exe 与分发归档。
 
+## v0.23.0 — 2026-12-30
+
+优化 Antigravity CLI（`agy`）大会话解析性能与正文保真度，并扩展“继续会话时跳过权限提示”支持本机 `agy`。
+
+- 新增：“继续会话时跳过权限提示”（“设置”>“终端”）同步支持本机 Antigravity CLI（`agy`），启用后继续本机 `agy` 会话同样添加 `--dangerously-skip-permissions`（新建会话、其他智能体与 WSL 会话不受影响），设置搜索新增 `agy` / `Antigravity` 关键词。
+- 新增：`agy` 正文保留 `USER_INPUT` 与 `GENERIC` 中的图片/媒体附件（`media`）占位，并为未在正文中写明退出码的非零 `exit_code` 工具结果补标 `[exit code: N]`。
+- 修复：`agyUserText` 循环提取全部 `<USER_REQUEST>...</USER_REQUEST>` 块并按顺序拼接，修复同一条 `USER_INPUT` 含多段排队提问时后续提问被截断的问题。
+- 改进：`parseAgy` 改用 `gjson` 轻量头部提取与精简摘要结构，跳过无用的 `GENERIC` / `SYSTEM_MESSAGE` / `CHECKPOINT` 正文反序列化；`agyTranscript` 改为两阶段字节偏移去重与复用缓冲流式读取，大幅降低大 `agy` 会话（如 48 MB 长会话）的刷新耗时与内存峰值。
+- 快照：`releases/v0.23.0/`；产物：Windows x64 EXE、分发 ZIP、源码 ZIP 与 SHA256SUMS。
+- 完整变更、升级说明与验证结果见 [本版 CHANGELOG](releases/v0.23.0/CHANGELOG.md)。
+
 ## v0.22.0 — 2026-12-22
 
 新增 Antigravity CLI（`agy`）会话支持，修复过程记录被自动展开的问题，并升级前端依赖消除安全告警。
