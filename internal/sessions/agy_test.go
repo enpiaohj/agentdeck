@@ -171,3 +171,53 @@ func TestAgySessions(t *testing.T) {
 		t.Fatalf("renamed session: ok=%v title=%q", ok, sDB2.Title)
 	}
 }
+
+func TestAgyMultiRequestMediaAndExitCode(t *testing.T) {
+	inZone(t, 0)
+	claude, _ := setup(t)
+	agyDir := filepath.Join(filepath.Dir(claude), "home", ".gemini", "antigravity-cli")
+
+	const id = "44444444-4444-4444-8444-444444444444"
+	writeAgyTranscript(t, agyDir, id,
+		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","created_at":"2026-12-29T10:00:00Z","content":"<USER_REQUEST>\nexit\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nt1\n</ADDITIONAL_METADATA><USER_REQUEST>\nFix Antigravity history\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nt2\n</ADDITIONAL_METADATA>","media":[{"mime_type":"image/jpeg","uri":"file:///tmp/a.jpg"}]}`,
+		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-12-29T10:00:02Z","model":"gemini-4-neon-high","input_tokens":10,"output_tokens":5,"tool_calls":[{"name":"run_command","args":{"CommandLine":"false"}}]}`,
+		`{"step_index":2,"source":"MODEL","type":"GENERIC","exit_code":1,"created_at":"2026-12-29T10:00:03Z","content":"permission denied"}`,
+		`{"step_index":3,"source":"MODEL","type":"GENERIC","exit_code":2,"created_at":"2026-12-29T10:00:04Z","content":"Command exited with code 2."}`,
+		`{"step_index":4,"source":"MODEL","type":"GENERIC","exit_code":0,"created_at":"2026-12-29T10:00:05Z","media":[{"mime_type":"image/png","uri":"file:///tmp/shot.png"}]}`,
+		`{"step_index":5,"source":"USER_EXPLICIT","type":"USER_INPUT","created_at":"2026-12-29T10:00:06Z","media":[{"mime_type":"application/pdf","uri":"file:///tmp/doc.pdf"}]}`,
+	)
+
+	s, ok := Get("agy:" + id)
+	if !ok {
+		t.Fatal("session not found")
+	}
+	if !strings.Contains(s.Title, "Fix Antigravity history") {
+		t.Fatalf("multi-request title lost second request: %q", s.Title)
+	}
+
+	tr, err := TranscriptOf(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"user/text: exit Fix Antigravity his",
+		"user/image: [image: image/jpeg]",
+		`assistant/tool_use/run_command: { "CommandLine": "false"`,
+		"tool/tool_result: permission denied [exit ",
+		"tool/tool_result: Command exited with code",
+		"tool/tool_result: [image: image/png]",
+		"user/image: [media: application/pdf]",
+	}
+	if got := kinds(tr.Parts); !reflect.DeepEqual(got, want) {
+		t.Fatalf("parts:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if tr.Parts[0].Text != "exit\n\nFix Antigravity history" {
+		t.Fatalf("multi-request text = %q", tr.Parts[0].Text)
+	}
+	if strings.Contains(tr.Parts[4].Text, "[exit code:") {
+		t.Fatalf("duplicate exit code annotation: %q", tr.Parts[4].Text)
+	}
+	if !strings.Contains(tr.Parts[3].Text, "[exit code: 1]") {
+		t.Fatalf("missing exit code annotation: %q", tr.Parts[3].Text)
+	}
+}

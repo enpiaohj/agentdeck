@@ -35,3 +35,9 @@ test('继续会话打开方式选项可按名称与常见说法搜到', () => {
   }
   assert.equal(matchesSetting('备份', settingSearchKeywords.resumeOpenMode), false)
 })
+
+test('继续会话跳过权限提示可按 Claude 与 agy/Antigravity 搜到', () => {
+  for (const query of ['权限', 'bypass', 'Claude', 'agy', 'Antigravity']) {
+    assert.equal(matchesSetting(query, settingSearchKeywords.resumeSkipPermissions), true, query)
+  }
+})

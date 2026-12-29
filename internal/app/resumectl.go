@@ -49,17 +49,18 @@ func resumeName(sess sessions.Session, title string) string {
 	return " --name " + quoteShellArg(title)
 }
 
-// skipPermissionsFlag 是让 Claude Code 跳过权限提示的启动参数。
+// skipPermissionsFlag 是让 Claude Code 与 Antigravity CLI（agy）跳过权限提示
+// 的启动参数。
 const skipPermissionsFlag = " --dangerously-skip-permissions"
 
 // resumeFlags 是 AgentDeck 在上游恢复命令之后追加的参数：会话名（resumeName）
 // 与用户开启时的跳过权限提示参数。打开终端、复制命令与预览共用这一处。
 //
-// 跳过权限提示只加给本机 claude：这是 Claude Code 的参数，其他 CLI 收到会让
-// 恢复直接失败；WSL 会话的命令参数在内层引号里，与 resumeName 一样保持原样。
+// 跳过权限提示只加给本机 claude 与 agy：两者均实测支持该参数，其余 CLI 收到
+// 可能让恢复直接失败；WSL 会话的命令参数在内层引号里，与 resumeName 一样保持原样。
 func (s *ResumeService) resumeFlags(sess sessions.Session, title string) string {
 	flags := resumeName(sess, title)
-	if sess.Agent == "claude" && sess.WSL == "" && s.a.resumeSkipPermissions() {
+	if (sess.Agent == "claude" || sess.Agent == "agy") && sess.WSL == "" && s.a.resumeSkipPermissions() {
 		flags += skipPermissionsFlag
 	}
 	return flags

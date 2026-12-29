@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/enpiaohj/agentdeck/internal/dirent"
+	"github.com/tidwall/gjson"
 )
 
 // Antigravity CLI (agy) sessions live under ~/.gemini/antigravity-cli (AgyDir):
@@ -235,6 +237,11 @@ type agyToolCall struct {
 	Args json.RawMessage `json:"args"`
 }
 
+type agyMedia struct {
+	MimeType string `json:"mime_type"`
+	URI      string `json:"uri"`
+}
+
 type agyTranscriptStep struct {
 	Step      *int          `json:"step_index"`
 	Source    string        `json:"source"`
@@ -247,90 +254,165 @@ type agyTranscriptStep struct {
 	Content   string        `json:"content"`
 	Thinking  string        `json:"thinking"`
 	Error     string        `json:"error"`
+	ExitCode  *int          `json:"exit_code"`
+	Media     []agyMedia    `json:"media"`
 	ToolCalls []agyToolCall `json:"tool_calls"`
 }
 
-// parseAgy parses a conversation's transcript_full.jsonl. agy may rewrite a
-// step line with the same step_index as it finishes, so steps are deduplicated
-// by step_index before counting tokens, prompts, replies and tool calls.
+// agySummaryEntry holds only the metadata needed for session summaries so large
+// transcripts (tens of MB of GENERIC tool output) are never retained in RAM.
+type agySummaryEntry struct {
+	at         time.Time
+	isUser     bool
+	userPrompt string
+	isReply    bool
+	tools      []string
+	model      string
+	tokens     Tokens
+}
+
+type agyPlannerSummary struct {
+	Model     string          `json:"model"`
+	Input     *int            `json:"input_tokens"`
+	CacheRead *int            `json:"cache_read_tokens"`
+	Output    *int            `json:"output_tokens"`
+	Content   json.RawMessage `json:"content"`
+	ToolCalls []struct {
+		Name string `json:"name"`
+	} `json:"tool_calls"`
+}
+
+// agyHasNonEmptyJSONString reports whether raw is a non-empty JSON string literal.
+func agyHasNonEmptyJSONString(raw json.RawMessage) bool {
+	b := bytes.TrimSpace(raw)
+	return len(b) > 2 && b[0] == '"' && b[len(b)-1] == '"'
+}
+
+// parseAgy parses a conversation's transcript_full.jsonl using lightweight
+// header extraction. agy may rewrite a step line with the same step_index as it
+// finishes, so steps are deduplicated by step_index before counting tokens,
+// prompts, replies and tool calls.
 func parseAgy(f file) *state {
 	s := &state{Size: f.size, Mod: f.mod.UnixNano(), DBRevision: f.rev}
 	if f.agy != nil {
 		s.Named = f.agy.title
 		s.Cwd = f.agy.cwd
 	}
-	var order []agyTranscriptStep
+	var order []agySummaryEntry
 	atIndex := map[int]int{}
 	scan(f.path, 0, func(b []byte) {
-		var step agyTranscriptStep
-		if json.Unmarshal(b, &step) != nil {
+		hdr := gjson.GetManyBytes(b, "step_index", "source", "type", "created_at")
+		if !hdr[2].Exists() && !hdr[3].Exists() && !hdr[0].Exists() {
 			return
 		}
-		if step.Step != nil {
-			if idx, seen := atIndex[*step.Step]; seen {
-				order[idx] = step
-				return
-			}
-			atIndex[*step.Step] = len(order)
+		var entry agySummaryEntry
+		if hdr[3].Type == gjson.String {
+			entry.at, _ = time.Parse(time.RFC3339Nano, hdr[3].Str)
 		}
-		order = append(order, step)
-	})
-	for _, step := range order {
-		at, _ := time.Parse(time.RFC3339Nano, step.CreatedAt)
-		if !at.IsZero() {
-			s.saw(at, true)
-		}
-		switch step.Type {
+		stepType := hdr[2].Str
+		source := hdr[1].Str
+		switch stepType {
 		case "USER_INPUT":
-			if step.Source != "USER_EXPLICIT" {
-				continue
-			}
-			if !at.IsZero() {
-				s.day(dateOf(at)).Prompts++
-			}
-			if s.Title == "" {
-				if text := agyUserText(step.Content); text != "" {
-					s.Title = title(text)
+			if source == "USER_EXPLICIT" {
+				entry.isUser = true
+				if c := gjson.GetBytes(b, "content"); c.Type == gjson.String && c.Str != "" {
+					if text := agyUserText(c.Str); text != "" {
+						entry.userPrompt = title(text)
+					}
 				}
 			}
 		case "PLANNER_RESPONSE":
-			if step.Source != "MODEL" {
-				continue
+			if source == "MODEL" {
+				var p agyPlannerSummary
+				if json.Unmarshal(b, &p) == nil {
+					entry.isReply = agyHasNonEmptyJSONString(p.Content) || len(p.ToolCalls) > 0
+					if len(p.ToolCalls) > 0 {
+						entry.tools = make([]string, 0, len(p.ToolCalls))
+						for _, tc := range p.ToolCalls {
+							if tc.Name != "" {
+								entry.tools = append(entry.tools, tc.Name)
+							}
+						}
+					}
+					if p.Input != nil && p.Output != nil {
+						t := Tokens{Input: *p.Input, Output: *p.Output}
+						if p.CacheRead != nil {
+							t.CacheRead = *p.CacheRead
+						}
+						if !t.zero() {
+							entry.model = cmp.Or(strings.TrimSpace(p.Model), "agy")
+							entry.tokens = t
+						}
+					}
+				}
 			}
-			if !at.IsZero() {
-				if step.Content != "" || len(step.ToolCalls) > 0 {
-					s.day(dateOf(at)).Replies++
-				}
-				for _, tc := range step.ToolCalls {
-					if tc.Name != "" {
-						s.tool(at, tc.Name, "")
-					}
-				}
-				if step.Input != nil && step.Output != nil {
-					t := Tokens{Input: *step.Input, Output: *step.Output}
-					if step.CacheRead != nil {
-						t.CacheRead = *step.CacheRead
-					}
-					if !t.zero() {
-						model := cmp.Or(strings.TrimSpace(step.Model), "agy")
-						s.use(dateOf(at), model, t)
-					}
-				}
+		}
+		if hdr[0].Type == gjson.Number {
+			si := int(hdr[0].Int())
+			if idx, seen := atIndex[si]; seen {
+				order[idx] = entry
+				return
+			}
+			atIndex[si] = len(order)
+		}
+		order = append(order, entry)
+	})
+	for _, entry := range order {
+		if !entry.at.IsZero() {
+			s.saw(entry.at, true)
+		}
+		if entry.isUser {
+			if !entry.at.IsZero() {
+				s.day(dateOf(entry.at)).Prompts++
+			}
+			if s.Title == "" && entry.userPrompt != "" {
+				s.Title = entry.userPrompt
+			}
+			continue
+		}
+		if !entry.at.IsZero() {
+			if entry.isReply {
+				s.day(dateOf(entry.at)).Replies++
+			}
+			for _, name := range entry.tools {
+				s.tool(entry.at, name, "")
+			}
+			if !entry.tokens.zero() {
+				s.use(dateOf(entry.at), entry.model, entry.tokens)
 			}
 		}
 	}
 	return s
 }
 
-// agyUserText extracts the prompt typed by the user, stripping agy's
-// <USER_REQUEST> wrapper and trailing metadata/settings XML blocks.
+// agyUserText extracts all user prompts wrapped in <USER_REQUEST>...</USER_REQUEST>
+// (joining multiple queued prompts in order), falling back to stripping agy's
+// metadata/settings XML blocks when no <USER_REQUEST> wrapper is present.
 func agyUserText(raw string) string {
-	if start := strings.Index(raw, "<USER_REQUEST>"); start >= 0 {
-		rest := raw[start+len("<USER_REQUEST>"):]
-		if end := strings.Index(rest, "</USER_REQUEST>"); end >= 0 {
-			return strings.TrimSpace(rest[:end])
+	const openReq = "<USER_REQUEST>"
+	const closeReq = "</USER_REQUEST>"
+	if strings.Contains(raw, openReq) {
+		var parts []string
+		rest := raw
+		for {
+			start := strings.Index(rest, openReq)
+			if start < 0 {
+				break
+			}
+			rest = rest[start+len(openReq):]
+			end := strings.Index(rest, closeReq)
+			if end < 0 {
+				if t := strings.TrimSpace(rest); t != "" {
+					parts = append(parts, t)
+				}
+				break
+			}
+			if t := strings.TrimSpace(rest[:end]); t != "" {
+				parts = append(parts, t)
+			}
+			rest = rest[end+len(closeReq):]
 		}
-		return strings.TrimSpace(rest)
+		return strings.Join(parts, "\n\n")
 	}
 	s := raw
 	for _, tag := range []string{"ADDITIONAL_METADATA", "USER_SETTINGS_CHANGE"} {

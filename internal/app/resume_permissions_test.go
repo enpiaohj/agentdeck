@@ -12,21 +12,25 @@ import (
 )
 
 // TestResumeSkipPermissions 开启「继续会话时跳过权限提示」后，只有本机 Claude
-// 会话的恢复命令带 --dangerously-skip-permissions；默认关闭，关掉即恢复原样。
+// 与 Antigravity CLI（agy）会话的恢复命令带 --dangerously-skip-permissions；
+// 默认关闭，关掉即恢复原样。
 func TestResumeSkipPermissions(t *testing.T) {
 	a, _, clip, ran := newTestApp(t)
 	a.probeShell = fakeVersion("7.6.7")
 	dir := t.TempDir()
 	claude := claudeFixture(t, dir, "perm1", "hi")
 	claude.Cwd = dir
+	agy := sessions.Session{Agent: "agy", ID: "agy1", Cwd: dir,
+		Resume: sessions.ResumeCommand("agy", "agy1", dir), Path: filepath.Join(dir, "transcript_full.jsonl")}
 	codex := sessions.Session{Agent: "codex", ID: "cx1", Cwd: dir,
 		Resume: "codex resume cx1", Path: filepath.Join(dir, "cx1.jsonl")}
 	wslCommand := `wsl.exe -d 'Ubuntu' -e sh -lc 'claude --resume wsl1'`
 	wsl := sessions.Session{Agent: "claude", ID: "wsl1", WSL: "Ubuntu-22.04", Resume: wslCommand}
-	a.setList([]sessions.Session{claude, codex, wsl})
+	a.setList([]sessions.Session{claude, agy, codex, wsl})
 	r := &ResumeService{a: a}
 	svc := a.NewSettingsService()
 	plain := sessions.ResumeCommandAt(claude, dir)
+	plainAgy := sessions.ResumeCommandAt(agy, dir)
 
 	// 默认关闭。
 	if svc.TerminalShell().ResumeSkipPermissions {
@@ -34,6 +38,9 @@ func TestResumeSkipPermissions(t *testing.T) {
 	}
 	if cmd, err := r.Command("claude:perm1"); err != nil || cmd != plain {
 		t.Fatalf("默认命令 = %q, %v", cmd, err)
+	}
+	if cmd, err := r.Command("agy:agy1"); err != nil || cmd != plainAgy {
+		t.Fatalf("agy 默认命令 = %q, %v", cmd, err)
 	}
 
 	view, err := svc.SetResumeSkipPermissions(true)
@@ -67,6 +74,13 @@ func TestResumeSkipPermissions(t *testing.T) {
 	if cmd, err := r.Command("claude:perm1"); err != nil || cmd != plain+" --name '权限测试' --dangerously-skip-permissions" {
 		t.Fatalf("带会话名的命令 = %q, %v", cmd, err)
 	}
+	// 本机 agy 同步生效，且新建会话不受影响。
+	if cmd, err := r.Command("agy:agy1"); err != nil || cmd != plainAgy+" --dangerously-skip-permissions" {
+		t.Fatalf("agy 开启后的命令 = %q, %v", cmd, err)
+	}
+	if script, err := r.PreviewCommandAt(dir, dir, "agy"); err != nil || strings.Contains(script, "dangerously") {
+		t.Fatalf("agy 新建会话命令 = %q, %v", script, err)
+	}
 	// 其他智能体与 WSL 会话不加。
 	if cmd, err := r.Command("codex:cx1"); err != nil || cmd != sessions.ResumeCommandAt(codex, dir) {
 		t.Fatalf("codex 命令 = %q, %v", cmd, err)
@@ -85,6 +99,9 @@ func TestResumeSkipPermissions(t *testing.T) {
 	}
 	if cmd, err := r.Command("claude:perm1"); err != nil || strings.Contains(cmd, "dangerously") {
 		t.Fatalf("关闭后的命令 = %q, %v", cmd, err)
+	}
+	if cmd, err := r.Command("agy:agy1"); err != nil || strings.Contains(cmd, "dangerously") {
+		t.Fatalf("agy 关闭后的命令 = %q, %v", cmd, err)
 	}
 }
 
